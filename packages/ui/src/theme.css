@@ -1,0 +1,31 @@
+/*
+ * هوية معمل الراعي الصالح: tokens مشتركة بين الموقع ولوحة الإدارة.
+ * الاستخدام: @import "tailwindcss"; @import "@alraei/ui/theme.css";
+ */
+@theme {
+  --font-sans: 'Readex Pro', system-ui, sans-serif;
+
+  --color-navy: #0b2a5b;
+  --color-brand: #1e88d9;
+  --color-blood: #e0313b;
+  --color-surface: #f2f7fc;
+  --color-line: #e3eaf3;
+  --color-muted: #46546e;
+  --color-whatsapp: #25a55f;
+
+  --radius-card: 1rem;
+  --radius-card-lg: 1.125rem;
+
+  --spacing-touch: 2.75rem; /* 44px: أقل مساحة لأي زرار */
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: var(--color-navy);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: #fff;
+  }
+}

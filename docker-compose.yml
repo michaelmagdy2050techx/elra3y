@@ -1,0 +1,74 @@
+# خدمات التطوير المحلي: PostgreSQL و Redis و MinIO
+# التشغيل: docker compose up -d
+name: alraei-lab
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-alraei}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alraei_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-alraei}
+    ports:
+      - '${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-alraei}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${S3_ACCESS_KEY_ID:-alraei_minio}
+      MINIO_ROOT_PASSWORD: ${S3_SECRET_ACCESS_KEY:-alraei_minio_secret}
+    ports:
+      - '${MINIO_PORT:-9000}:9000'
+      - '${MINIO_CONSOLE_PORT:-9001}:9001'
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ['CMD', 'mc', 'ready', 'local']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # بيعمل bucket النتايج (private، من غير وصول عام) أول مرة
+  minio-init:
+    image: pgsty/mc:RELEASE.2026-11-12T00-00-00Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MC_HOST_local: http://${S3_ACCESS_KEY_ID:-alraei_minio}:${S3_SECRET_ACCESS_KEY:-alraei_minio_secret}@minio:9000
+      BUCKET: ${S3_BUCKET:-alraei-results}
+    entrypoint:
+      [
+        '/bin/sh',
+        '-c',
+        'mc mb --ignore-existing local/$$BUCKET && mc anonymous set none local/$$BUCKET',
+      ]
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:
