@@ -12,7 +12,11 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "db:migrate": "pnpm --filter @alraei/api db:migrate",
+    "db:seed": "pnpm --filter @alraei/api db:seed",
+    "db:reset": "pnpm --filter @alraei/api db:reset",
+    "db:deploy": "pnpm --filter @alraei/api db:deploy"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

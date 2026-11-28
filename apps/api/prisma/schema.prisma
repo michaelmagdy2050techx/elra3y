@@ -1,0 +1,745 @@
+// ============================================================
+// معمل الراعي الصالح: قاعدة البيانات
+// - كل الفلوس بالقرش (Int) عشان مفيش مشاكل تقريب.
+// - كل الأوقات UTC، ومواعيد الفروع بالتوقيت المحلي (Africa/Cairo) كنص "HH:mm".
+// ============================================================
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- Enums
+
+enum StaffRole {
+  RECEPTIONIST
+  HOME_TECHNICIAN
+  CHEMIST
+  BRANCH_MANAGER
+  ADMIN
+}
+
+enum Sex {
+  MALE
+  FEMALE
+}
+
+enum ProfileRelation {
+  SELF
+  SPOUSE
+  CHILD
+  PARENT
+  SIBLING
+  OTHER
+}
+
+enum SubjectType {
+  PATIENT
+  STAFF
+}
+
+enum ActorType {
+  PATIENT
+  STAFF
+  SYSTEM
+  ANONYMOUS
+}
+
+enum OtpPurpose {
+  PATIENT_LOGIN
+  BOOKING_VERIFY
+  BOOKING_TRACK
+  RESULT_ACCESS
+  STAFF_2FA
+}
+
+enum LocationType {
+  BRANCH
+  HOME
+}
+
+enum BookingStatus {
+  NEW
+  CONFIRMED
+  SAMPLE_COLLECTED
+  IN_LAB
+  RESULT_READY
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  PAY_ON_VISIT
+  ONLINE
+}
+
+enum PaymentStatus {
+  UNPAID
+  PENDING
+  PAID
+  REFUNDED
+  FAILED
+}
+
+enum CouponType {
+  PERCENT
+  FIXED
+}
+
+enum ResultType {
+  NUMERIC
+  TEXT
+}
+
+enum ReportStatus {
+  DRAFT
+  PENDING_APPROVAL
+  RELEASED
+}
+
+enum ResultSource {
+  MANUAL
+  LIS_IMPORT
+}
+
+enum ResultFlag {
+  LOW
+  NORMAL
+  HIGH
+  ABNORMAL
+}
+
+enum MessageChannel {
+  WHATSAPP
+  SMS
+  EMAIL
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum ConsentType {
+  DATA_PROCESSING
+  MARKETING_WHATSAPP
+  TESTIMONIAL_PUBLISH
+}
+
+enum TestimonialStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DataRequestType {
+  EXPORT
+  DELETE
+}
+
+enum DataRequestStatus {
+  PENDING
+  COMPLETED
+  REJECTED
+}
+
+enum DeletionMode {
+  ANONYMIZE
+  HARD_DELETE
+}
+
+// ---------------------------------------------------------------- الفروع والمواعيد
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  address   String
+  phones    String[]
+  mapUrl    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  hours    BranchHours[]
+  closures BranchClosure[]
+  zones    HomeZone[]
+  staff    StaffBranch[]
+  bookings Booking[]
+}
+
+/// مواعيد الفرع لكل يوم في الأسبوع (0 = الأحد) وسعته في الساعة
+model BranchHours {
+  id              String @id @default(cuid())
+  branchId        String
+  weekday         Int
+  opensAt         String // "08:00"
+  closesAt        String // "22:00"
+  capacityPerHour Int
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, weekday])
+}
+
+/// الإجازات (أيام قفل الفرع)
+model BranchClosure {
+  id       String   @id @default(cuid())
+  branchId String
+  date     DateTime @db.Date
+  reason   String?
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, date])
+}
+
+/// منطقة السحب المنزلي (تابعة لفرع)
+model HomeZone {
+  id        String   @id @default(cuid())
+  branchId  String
+  name      String
+  visitFee  Int // بالقرش
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  branch   Branch          @relation(fields: [branchId], references: [id])
+  hours    HomeZoneHours[]
+  bookings Booking[]
+}
+
+model HomeZoneHours {
+  id              String @id @default(cuid())
+  zoneId          String
+  weekday         Int
+  opensAt         String
+  closesAt        String
+  capacityPerHour Int
+
+  zone HomeZone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@unique([zoneId, weekday])
+}
+
+/// عدد الحجوزات في كل ساعة لكل مكان. الزيادة بتحصل بـ update مشروط عشان منع الحجز الزيادة.
+/// locationKey = "branch:<id>" أو "zone:<id>"
+model SlotUsage {
+  id          String   @id @default(cuid())
+  locationKey String
+  startsAt    DateTime
+  booked      Int      @default(0)
+
+  @@unique([locationKey, startsAt])
+}
+
+// ---------------------------------------------------------------- الحسابات
+
+model PatientAccount {
+  id           String    @id @default(cuid())
+  phone        String?   @unique // E.164. بيبقى null بعد الحذف بالإخفاء (anonymize)
+  patientCode  String    @unique // P-000123
+  referralCode String    @unique
+  lastLoginAt  DateTime?
+  anonymizedAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  profiles     PatientProfile[]
+  bookings     Booking[]
+  consents     Consent[]
+  testimonials Testimonial[]
+  dataRequests DataRequest[]
+  messages     MessageLog[]
+}
+
+/// صاحب الحساب نفسه (SELF) أو فرد من عيلته
+model PatientProfile {
+  id        String          @id @default(cuid())
+  accountId String
+  fullName  String
+  relation  ProfileRelation
+  birthDate DateTime?       @db.Date
+  sex       Sex?
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  account      PatientAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  bookings     Booking[]
+  reports      ResultReport[]
+  resultValues ResultValue[]
+
+  @@index([accountId])
+}
+
+model StaffUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         StaffRole
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  branches          StaffBranch[]
+  assignedBookings  Booking[]            @relation("TechnicianBookings")
+  enteredReports    ResultReport[]       @relation("ReportEnteredBy")
+  approvedReports   ResultReport[]       @relation("ReportApprovedBy")
+  statusEvents      BookingStatusEvent[]
+  reviewedTestimony Testimonial[]
+}
+
+model StaffBranch {
+  staffId  String
+  branchId String
+
+  staff  StaffUser @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  branch Branch    @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@id([staffId, branchId])
+}
+
+/// جلسة دخول: refresh token (بنخزن الـ hash بس) وبيتجدد مع كل استخدام
+model AuthSession {
+  id               String      @id @default(cuid())
+  subjectType      SubjectType
+  subjectId        String
+  refreshTokenHash String      @unique
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  replacedById     String?
+  ip               String?
+  userAgent        String?
+  createdAt        DateTime    @default(now())
+
+  @@index([subjectType, subjectId])
+}
+
+model OtpChallenge {
+  id         String         @id @default(cuid())
+  target     String // رقم موبايل أو staffId
+  purpose    OtpPurpose
+  codeHash   String
+  channel    MessageChannel
+  attempts   Int            @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  ip         String?
+  /// بيانات إضافية حسب الغرض (مثلاً bookingCode أو reportId)
+  context    Json?
+  createdAt  DateTime       @default(now())
+
+  @@index([target, purpose, createdAt])
+}
+
+// ---------------------------------------------------------------- الكتالوج
+
+model TestCategory {
+  id    String @id @default(cuid())
+  name  String
+  slug  String @unique
+  order Int    @default(0)
+
+  tests LabTest[]
+}
+
+model LabTest {
+  id                 String     @id @default(cuid())
+  code               String     @unique // كود داخلي (مثلاً HBA1C)
+  slug               String     @unique
+  nameAr             String
+  nameEn             String
+  description        String?
+  preparation        String?
+  fastingHours       Int        @default(0)
+  turnaroundHours    Int
+  price              Int // بالقرش
+  resultType         ResultType @default(NUMERIC)
+  defaultUnit        String?
+  retestIntervalDays Int?
+  isActive           Boolean    @default(true)
+  categoryId         String?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  category        TestCategory?    @relation(fields: [categoryId], references: [id])
+  referenceRanges ReferenceRange[]
+  packageItems    PackageItem[]
+  bookingItems    BookingItem[]
+  resultValues    ResultValue[]
+}
+
+/// المعدل الطبيعي. ممكن يتحدد حسب النوع والسن (بالأيام). null معناها "أي حد".
+model ReferenceRange {
+  id         String  @id @default(cuid())
+  testId     String
+  unit       String
+  sex        Sex?
+  ageMinDays Int?
+  ageMaxDays Int?
+  low        Float?
+  high       Float?
+  text       String? // للتحاليل النصية (مثلاً "Negative")
+
+  test LabTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@index([testId])
+}
+
+model Package {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  tagline     String?
+  description String?
+  price       Int // بالقرش
+  isActive    Boolean  @default(true)
+  order       Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items        PackageItem[]
+  bookingItems BookingItem[]
+}
+
+model PackageItem {
+  packageId String
+  testId    String
+
+  package Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  test    LabTest @relation(fields: [testId], references: [id])
+
+  @@id([packageId, testId])
+}
+
+model Coupon {
+  id          String     @id @default(cuid())
+  code        String     @unique
+  type        CouponType
+  value       Int // نسبة (1-100) أو مبلغ بالقرش
+  maxUses     Int?
+  usedCount   Int        @default(0)
+  minSubtotal Int? // بالقرش
+  expiresAt   DateTime?
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  bookings Booking[]
+}
+
+// ---------------------------------------------------------------- الحجوزات
+
+model Booking {
+  id             String        @id @default(cuid())
+  code           String        @unique // RS-26-000123
+  accountId      String
+  profileId      String
+  branchId       String
+  locationType   LocationType
+  zoneId         String?
+  address        String?
+  addressNotes   String?
+  scheduledAt    DateTime
+  status         BookingStatus @default(NEW)
+  subtotal       Int
+  visitFee       Int           @default(0)
+  discount       Int           @default(0)
+  total          Int
+  couponId       String?
+  paymentMethod  PaymentMethod @default(PAY_ON_VISIT)
+  paymentStatus  PaymentStatus @default(UNPAID)
+  technicianId   String?
+  notes          String?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  reminderSentAt DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  account      PatientAccount       @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  profile      PatientProfile       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  branch       Branch               @relation(fields: [branchId], references: [id])
+  zone         HomeZone?            @relation(fields: [zoneId], references: [id])
+  coupon       Coupon?              @relation(fields: [couponId], references: [id])
+  technician   StaffUser?           @relation("TechnicianBookings", fields: [technicianId], references: [id])
+  items        BookingItem[]
+  statusEvents BookingStatusEvent[]
+  payments     Payment[]
+  reports      ResultReport[]
+  messages     MessageLog[]
+
+  @@index([branchId, scheduledAt])
+  @@index([accountId])
+  @@index([technicianId, scheduledAt])
+  @@index([status])
+}
+
+/// كل عنصر بيحفظ الاسم والسعر وقت الحجز (snapshot)
+model BookingItem {
+  id            String  @id @default(cuid())
+  bookingId     String
+  testId        String?
+  packageId     String?
+  nameSnapshot  String
+  priceSnapshot Int
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  test    LabTest? @relation(fields: [testId], references: [id])
+  package Package? @relation(fields: [packageId], references: [id])
+
+  @@index([bookingId])
+}
+
+model BookingStatusEvent {
+  id        String         @id @default(cuid())
+  bookingId String
+  from      BookingStatus?
+  to        BookingStatus
+  actorType ActorType
+  staffId   String?
+  note      String?
+  at        DateTime       @default(now())
+
+  booking Booking    @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  staff   StaffUser? @relation(fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId])
+}
+
+/// جاهز للدفع أونلاين في المرحلة التانية
+model Payment {
+  id          String        @id @default(cuid())
+  bookingId   String
+  provider    String // pay_on_visit | paymob | fawry | instapay
+  amount      Int
+  status      PaymentStatus
+  providerRef String?
+  raw         Json?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId])
+}
+
+/// عداد لتوليد الأكواد المتسلسلة (كود الحجز لكل سنة، كود المريض)
+model CodeSequence {
+  scope String
+  year  Int
+  value Int    @default(0)
+
+  @@id([scope, year])
+}
+
+// ---------------------------------------------------------------- النتايج
+
+model ResultReport {
+  id            String       @id @default(cuid())
+  bookingId     String
+  profileId     String
+  status        ReportStatus @default(DRAFT)
+  source        ResultSource @default(MANUAL)
+  pdfFileId     String?      @unique
+  enteredById   String?
+  approvedById  String?
+  approvedAt    DateTime?
+  releasedAt    DateTime?
+  firstViewedAt DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  booking     Booking            @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  profile     PatientProfile     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  pdfFile     StoredFile?        @relation(fields: [pdfFileId], references: [id])
+  enteredBy   StaffUser?         @relation("ReportEnteredBy", fields: [enteredById], references: [id], onDelete: SetNull)
+  approvedBy  StaffUser?         @relation("ReportApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  values      ResultValue[]
+  accessLinks ResultAccessLink[]
+
+  @@index([bookingId])
+  @@index([profileId])
+  @@index([status])
+}
+
+/// قيمة نتيجة واحدة. ده مصدر رسم "تابع أرقامك مع الوقت" (بيتجمع حسب testId + unit)
+model ResultValue {
+  id           String      @id @default(cuid())
+  reportId     String
+  profileId    String
+  testId       String
+  valueNumeric Float?
+  valueText    String?
+  unit         String?
+  refLow       Float?
+  refHigh      Float?
+  refText      String?
+  flag         ResultFlag?
+  measuredAt   DateTime
+
+  report  ResultReport   @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  profile PatientProfile @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  test    LabTest        @relation(fields: [testId], references: [id])
+
+  @@unique([reportId, testId])
+  @@index([profileId, testId, unit, measuredAt])
+}
+
+/// ملف مشفر (AES-256-GCM) في تخزين S3 خاص
+model StoredFile {
+  id         String   @id @default(cuid())
+  bucket     String
+  key        String   @unique
+  mime       String
+  size       Int
+  sha256     String
+  encIv      String
+  encTag     String
+  keyVersion Int      @default(1)
+  createdAt  DateTime @default(now())
+
+  report      ResultReport?
+  dataRequest DataRequest?
+}
+
+/// لينك موقّع للنتيجة (بنخزن hash التوكن بس). الفتح محتاج OTP كمان.
+model ResultAccessLink {
+  id         String    @id @default(cuid())
+  reportId   String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+
+  report ResultReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------- الرسايل
+
+model MessageTemplate {
+  id                   String   @id @default(cuid())
+  key                  String // booking_confirmation | booking_reminder | result_ready | otp | follow_up
+  locale               String   @default("ar")
+  body                 String // نص الرسالة بمتغيرات {{name}}
+  providerTemplateName String? // اسم الـ template المعتمد عند Meta
+  updatedAt            DateTime @updatedAt
+
+  @@unique([key, locale])
+}
+
+model MessageLog {
+  id                String         @id @default(cuid())
+  channel           MessageChannel
+  templateKey       String
+  to                String
+  accountId         String?
+  bookingId         String?
+  variables         Json?
+  status            MessageStatus  @default(QUEUED)
+  providerMessageId String?        @unique
+  attempts          Int            @default(0)
+  error             String?
+  sentAt            DateTime?
+  deliveredAt       DateTime?
+  readAt            DateTime?
+  failedAt          DateTime?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  account PatientAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  booking Booking?        @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([accountId])
+  @@index([bookingId])
+  @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------- الامتثال (قانون 151 لسنة 2020)
+
+/// سجل الموافقات. بنضيف بس ومش بنعدل، والحالة الحالية = آخر سجل لكل نوع.
+model Consent {
+  id            String      @id @default(cuid())
+  accountId     String
+  type          ConsentType
+  granted       Boolean
+  policyVersion String
+  ip            String?
+  userAgent     String?
+  at            DateTime    @default(now())
+
+  account PatientAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId, type, at])
+}
+
+model Testimonial {
+  id           String            @id @default(cuid())
+  accountId    String?
+  displayName  String
+  rating       Int
+  body         String
+  status       TestimonialStatus @default(PENDING)
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime          @default(now())
+
+  account    PatientAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  reviewedBy StaffUser?      @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+}
+
+model DataRequest {
+  id           String            @id @default(cuid())
+  accountId    String?
+  type         DataRequestType
+  status       DataRequestStatus @default(PENDING)
+  deletionMode DeletionMode?
+  fileId       String?           @unique
+  handledById  String?
+  handledAt    DateTime?
+  note         String?
+  createdAt    DateTime          @default(now())
+
+  account PatientAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  file    StoredFile?     @relation(fields: [fileId], references: [id])
+}
+
+/// سجل المراجعة: من غير foreign keys عشان يفضل موجود حتى لو الحساب اتمسح
+model AuditLog {
+  id         String    @id @default(cuid())
+  actorType  ActorType
+  actorId    String?
+  action     String // result.view | result.download | result.approve | booking.update ...
+  entityType String
+  entityId   String?
+  ip         String?
+  userAgent  String?
+  metadata   Json?
+  at         DateTime  @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorType, actorId])
+  @@index([at])
+}
+
+model Setting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
