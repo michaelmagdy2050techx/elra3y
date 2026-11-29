@@ -20,6 +20,18 @@ export const SETTINGS = {
     public: true,
   },
   'booking.maxDaysAhead': { schema: z.number().int().min(1).max(90), default: 14, public: true },
+  /** أقل وقت بين الحجز والميعاد (بالدقايق) */
+  'booking.minLeadMinutes': {
+    schema: z.number().int().min(0).max(1440),
+    default: 60,
+    public: true,
+  },
+  /** التذكير قبل الميعاد بكام ساعة */
+  'booking.reminderHoursBefore': {
+    schema: z.number().int().min(1).max(72),
+    default: 24,
+    public: false,
+  },
   'booking.timezone': { schema: z.literal('Africa/Cairo'), default: 'Africa/Cairo', public: true },
   'results.linkValidityDays': {
     schema: z.number().int().min(1).max(30),

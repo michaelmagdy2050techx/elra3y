@@ -3,8 +3,9 @@ import { CodeSequenceService } from '../common/code-sequence.service.js';
 import { CsrfController } from '../common/csrf.js';
 import { RateLimitService } from '../common/rate-limit.service.js';
 import { PatientAuthController, StaffAuthController } from './auth.controller.js';
-import { PatientAuthGuard, StaffAuthGuard } from './guards.js';
+import { OptionalPatientAuthGuard, PatientAuthGuard, StaffAuthGuard } from './guards.js';
 import { OtpService } from './otp.service.js';
+import { PatientAccountsService } from './patient-accounts.service.js';
 import { PatientAuthService } from './patient-auth.service.js';
 import { SessionService } from './session.service.js';
 import { StaffAuthService } from './staff-auth.service.js';
@@ -21,9 +22,11 @@ import { TokenService } from './token.service.js';
     SessionService,
     OtpService,
     StaffOtpDelivery,
+    PatientAccountsService,
     PatientAuthService,
     StaffAuthService,
     PatientAuthGuard,
+    OptionalPatientAuthGuard,
     StaffAuthGuard,
   ],
   exports: [
@@ -32,7 +35,9 @@ import { TokenService } from './token.service.js';
     TokenService,
     SessionService,
     OtpService,
+    PatientAccountsService,
     PatientAuthGuard,
+    OptionalPatientAuthGuard,
     StaffAuthGuard,
   ],
 })

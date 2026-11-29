@@ -110,3 +110,40 @@ export async function seedCatalog(t: TestApp) {
   }
   return { testIds };
 }
+
+/** فرع شغال كل يوم من 8 الصبح لـ 10 بالليل، ومنطقة سحب منزلي تابعة له */
+export async function createBookableBranch(t: TestApp, capacityPerHour = 3) {
+  const days = [0, 1, 2, 3, 4, 5, 6];
+  const branch = await t.prisma.branch.create({
+    data: {
+      name: 'الفرع الرئيسي',
+      slug: `main-${Math.random().toString(36).slice(2, 7)}`,
+      address: 'عنوان',
+      phones: [],
+      hours: {
+        create: days.map((weekday) => ({
+          weekday,
+          opensAt: '08:00',
+          closesAt: '22:00',
+          capacityPerHour,
+        })),
+      },
+    },
+  });
+  const zone = await t.prisma.homeZone.create({
+    data: {
+      branchId: branch.id,
+      name: 'مدينة نصر',
+      visitFee: 5000,
+      hours: {
+        create: days.map((weekday) => ({
+          weekday,
+          opensAt: '08:00',
+          closesAt: '20:00',
+          capacityPerHour: 1,
+        })),
+      },
+    },
+  });
+  return { branch, zone };
+}

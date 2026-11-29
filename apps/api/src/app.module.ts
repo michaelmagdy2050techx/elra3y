@@ -2,6 +2,7 @@ import { DynamicModule, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuditModule } from './audit/audit.service.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BookingsModule } from './bookings/bookings.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
 import { CsrfGuard } from './common/csrf.js';
 import { HttpExceptionFilter } from './common/http-exception.filter.js';
@@ -29,6 +30,7 @@ export class AppModule {
         PaymentsModule,
         AuthModule,
         CatalogModule,
+        BookingsModule,
       ],
       controllers: [HealthController],
       providers: [

@@ -50,6 +50,31 @@ export class PatientAuthGuard implements CanActivate {
   }
 }
 
+/** لو المريض داخل بيحط بياناته في الطلب، ولو مش داخل بيكمل عادي (للحجز) */
+@Injectable()
+export class OptionalPatientAuthGuard implements CanActivate {
+  constructor(private readonly inner: PatientAuthGuard) {}
+
+  async canActivate(ctx: ExecutionContext): Promise<boolean> {
+    const req = ctx.switchToHttp().getRequest<Request>();
+    if (!cookie(req, COOKIES.patient.access)) return true;
+    try {
+      await this.inner.canActivate(ctx);
+    } catch {
+      req.auth = undefined;
+    }
+    return true;
+  }
+}
+
+/** المريض لو داخل، أو undefined */
+export const OptionalPatient = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): AuthenticatedPatient | undefined => {
+    const auth = ctx.switchToHttp().getRequest<Request>().auth;
+    return auth?.kind === 'patient' ? auth : undefined;
+  },
+);
+
 /**
  * بيتأكد إن الموظف داخل وحسابه شغال، وإن دوره من الأدوار المسموحة.
  * بيتحقق من قاعدة البيانات مع كل طلب، فلو الموظف اتوقف أو دوره اتغير بيتطبق فوراً.
