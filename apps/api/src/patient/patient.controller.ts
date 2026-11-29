@@ -146,6 +146,8 @@ export class PatientController {
       status: b.status,
       scheduledAt: b.scheduledAt,
       locationType: b.locationType,
+      branchId: b.branchId,
+      zoneId: b.zoneId,
       place: b.locationType === 'HOME' ? `سحب من البيت (${b.zone?.name ?? ''})` : b.branch.name,
       address: b.address,
       profile: b.profile,
