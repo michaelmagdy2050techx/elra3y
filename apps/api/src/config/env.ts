@@ -58,11 +58,55 @@ export const envSchema = z
     OTP_SEND_LIMIT: z.coerce.number().int().positive().default(3),
 
     WHATSAPP_DRIVER: z.enum(['log', 'meta']).default('log'),
+    WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+    WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+    WHATSAPP_WEBHOOK_VERIFY_TOKEN: z.string().optional(),
+    WHATSAPP_APP_SECRET: z.string().optional(),
+    WHATSAPP_API_VERSION: z
+      .string()
+      .regex(/^v\d+\.\d+$/)
+      .default('v23.0'),
+    WHATSAPP_TEMPLATE_LANGUAGE: z.string().default('ar'),
     SMS_DRIVER: z.enum(['log']).default('log'),
     /** طريقة إرسال كود الدخول التاني للموظفين */
     STAFF_OTP_DRIVER: z.enum(['log', 'whatsapp']).default('log'),
+
+    /** تشغيل الـ workers (إرسال الرسايل) جوه نفس الـ process */
+    RUN_WORKERS: bool.default(true),
+    MESSAGE_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+    /** أول انتظار قبل إعادة المحاولة، وبيتضاعف كل مرة */
+    MESSAGE_RETRY_BACKOFF_MS: z.coerce.number().int().positive().default(30_000),
+
+    S3_ENDPOINT: z.url().optional(),
+    S3_REGION: z.string().default('us-east-1'),
+    S3_BUCKET: z.string().min(3),
+    S3_ACCESS_KEY_ID: z.string().min(1),
+    S3_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_FORCE_PATH_STYLE: bool.default(false),
+    /** مفتاح AES-256 لتشفير ملفات النتايج: 32 بايت بصيغة base64 */
+    FILE_ENCRYPTION_KEY: z.string().refine((v) => Buffer.from(v, 'base64').length === 32, {
+      message: 'must be 32 bytes encoded as base64 (openssl rand -base64 32)',
+    }),
+
+    PAYMENT_DRIVER: z.enum(['pay_on_visit']).default('pay_on_visit'),
   })
   .superRefine((env, ctx) => {
+    if (env.WHATSAPP_DRIVER === 'meta') {
+      for (const key of [
+        'WHATSAPP_PHONE_NUMBER_ID',
+        'WHATSAPP_ACCESS_TOKEN',
+        'WHATSAPP_WEBHOOK_VERIFY_TOKEN',
+        'WHATSAPP_APP_SECRET',
+      ] as const) {
+        if (!env[key]) {
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: 'required when WHATSAPP_DRIVER=meta',
+          });
+        }
+      }
+    }
     if (env.NODE_ENV === 'production' && env.OTP_MODE === 'fixed') {
       ctx.addIssue({
         code: 'custom',

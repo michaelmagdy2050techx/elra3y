@@ -34,6 +34,18 @@ const testEnv: Record<string, string> = {
   SMS_DRIVER: 'log',
   STAFF_OTP_DRIVER: 'log',
   COOKIE_SECURE: 'false',
+  RUN_WORKERS: 'true',
+  MESSAGE_MAX_ATTEMPTS: '2',
+  MESSAGE_RETRY_BACKOFF_MS: '50',
+  S3_ENDPOINT: process.env['S3_ENDPOINT'] ?? 'http://localhost:9000',
+  S3_REGION: 'us-east-1',
+  S3_BUCKET: 'alraei-results-test',
+  S3_ACCESS_KEY_ID: process.env['S3_ACCESS_KEY_ID'] ?? 'alraei_minio',
+  S3_SECRET_ACCESS_KEY: process.env['S3_SECRET_ACCESS_KEY'] ?? 'alraei_minio_secret',
+  S3_FORCE_PATH_STYLE: 'true',
+  FILE_ENCRYPTION_KEY: Buffer.alloc(32, 1).toString('base64'),
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: 'test-verify-token',
+  WHATSAPP_APP_SECRET: 'test-app-secret',
 };
 
 // globalSetup بيشتغل في الـ process الرئيسي، فلازم يشوف نفس المتغيرات

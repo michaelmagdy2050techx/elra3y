@@ -47,7 +47,7 @@ export class StaffOtpDelivery {
         'مفيش رقم موبايل متسجل للحساب ده. كلم الأدمن.',
       );
     }
-    await this.messaging.send({
+    await this.messaging.sendNow({
       to: staff.phone,
       templateKey: 'otp',
       variables: { code, minutes: String(minutes) },

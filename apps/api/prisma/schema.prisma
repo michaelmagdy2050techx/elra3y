@@ -127,6 +127,8 @@ enum MessageStatus {
   DELIVERED
   READ
   FAILED
+  /// رسالة مجدولة اتلغت قبل ما تتبعت (مثلاً تذكير لحجز اتلغى)
+  CANCELLED
 }
 
 enum ConsentType {
@@ -658,6 +660,8 @@ model MessageLog {
   deliveredAt       DateTime?
   readAt            DateTime?
   failedAt          DateTime?
+  /// الميعاد اللي الرسالة متجدولة تتبعت فيه (للتذكيرات)
+  scheduledFor      DateTime?
   createdAt         DateTime       @default(now())
   updatedAt         DateTime       @updatedAt
 

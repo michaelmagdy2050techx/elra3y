@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { CreateBucketCommand, HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
 import pg from 'pg';
 
 /** بيعمل قاعدة بيانات الاختبار لو مش موجودة، وبيطبق عليها الـ migrations */
@@ -18,6 +19,23 @@ export default async function setup(): Promise<void> {
     if (exists.rowCount === 0) await client.query(`CREATE DATABASE "${dbName.replace(/"/g, '')}"`);
   } finally {
     await client.end();
+  }
+
+  // bucket منفصل للاختبارات في MinIO (private زي الأساسي)
+  const s3 = new S3Client({
+    region: process.env['S3_REGION'],
+    endpoint: process.env['S3_ENDPOINT'],
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: process.env['S3_ACCESS_KEY_ID']!,
+      secretAccessKey: process.env['S3_SECRET_ACCESS_KEY']!,
+    },
+  });
+  const Bucket = process.env['S3_BUCKET']!;
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket }));
+  } catch {
+    await s3.send(new CreateBucketCommand({ Bucket }));
   }
 
   execSync('pnpm exec prisma migrate deploy', {

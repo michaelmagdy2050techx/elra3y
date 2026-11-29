@@ -10,7 +10,7 @@ config({ path: new URL('../../../.env', import.meta.url).pathname, quiet: true }
 
 async function main(): Promise<void> {
   const env = loadEnv();
-  const app = await NestFactory.create(AppModule.register(env));
+  const app = await NestFactory.create(AppModule.register(env), { rawBody: true });
   configureApp(app, env);
 
   if (env.NODE_ENV !== 'production') {

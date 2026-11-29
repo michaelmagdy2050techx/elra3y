@@ -30,7 +30,7 @@ export class PatientAuthService {
       channel: 'WHATSAPP',
       ip: meta.ip,
     });
-    await this.messaging.send({
+    await this.messaging.sendNow({
       to: phone,
       templateKey: 'otp',
       variables: { code, minutes: String(Math.round(this.otp.ttlSeconds / 60)) },

@@ -8,8 +8,10 @@ import { ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';
 import { HealthController } from './health/health.controller.js';
 import { MessagingModule } from './messaging/messaging.module.js';
+import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { StorageModule } from './storage/encrypted-file.service.js';
 
 @Module({})
 export class AppModule {
@@ -22,6 +24,8 @@ export class AppModule {
         RedisModule,
         AuditModule,
         MessagingModule,
+        StorageModule,
+        PaymentsModule,
         AuthModule,
       ],
       controllers: [HealthController],

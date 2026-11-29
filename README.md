@@ -104,6 +104,69 @@ pnpm dev
 openssl rand -base64 36
 ```
 
-## النشر وإعداد الواتساب
+## الرسايل والواتساب
 
-هيتكتبوا بالتفصيل في الخطوة 15.
+كل رسايل الخدمة (تأكيد الحجز، والتذكير، والنتيجة جاهزة) بتتسجل في `MessageLog` وبتدخل طابور BullMQ:
+
+- لو الإرسال فشل، بيعيد المحاولة `MESSAGE_MAX_ATTEMPTS` مرة بانتظار بيتضاعف.
+- لو كل محاولات الواتساب فشلت، الرسالة بتتبعت SMS.
+- التذكيرات بتتجدول بميعادها، وبتتلغي لو الحجز اتلغى.
+- الـ OTP بس بيتبعت فوراً من غير طابور، والكود عمره ما بيتخزن.
+- **ممنوع** يتبعت ملف PDF النتيجة على الواتساب. رسالة النتيجة فيها لينك آمن بس.
+
+في التطوير، `WHATSAPP_DRIVER=log` بيكتب الرسايل في كونسول الـ API بدل ما يبعتها.
+
+### إعداد WhatsApp Cloud API (للتشغيل الفعلي)
+
+1. اعمل تطبيق من نوع Business على [Meta for Developers](https://developers.facebook.com/)، وضيف له منتج WhatsApp.
+2. سجّل رقم المعمل، وخد **Phone number ID**.
+3. اعمل **System User** من Business Settings، وولّد له access token دائم بصلاحيتي `whatsapp_business_messaging` و `whatsapp_business_management`.
+4. من WhatsApp Manager، اعمل الـ templates دي بالعربي (`ar`)، واستنى لحد ما تتعتمد:
+
+   | اسم الـ template              | النوع          | المتغيرات (named parameters)                 |
+   | ----------------------------- | -------------- | -------------------------------------------- |
+   | `alraei_otp`                  | Authentication | الكود (بزرار نسخ الكود)                      |
+   | `alraei_booking_confirmation` | Utility        | `name` و `code` و `date` و `place` و `total` |
+   | `alraei_booking_reminder`     | Utility        | `name` و `date` و `preparation`              |
+   | `alraei_result_ready`         | Utility        | `name` و `link`                              |
+   | `alraei_follow_up`            | Marketing      | `name` و `interval` و `test` و `link`        |
+
+   أسماء المتغيرات لازم تبقى **نفس الأسماء** اللي في الجدول. لو غيرت اسم template، عدّله من إعدادات لوحة التحكم.
+   رسالة المتابعة تسويقية، فمش بتتبعت غير للمرضى اللي وافقوا على الرسايل التسويقية.
+
+5. حط القيم في `.env`:
+
+   ```
+   WHATSAPP_DRIVER=meta
+   WHATSAPP_PHONE_NUMBER_ID=...
+   WHATSAPP_ACCESS_TOKEN=...
+   WHATSAPP_APP_SECRET=...            # من App settings > Basic
+   WHATSAPP_WEBHOOK_VERIFY_TOKEN=...  # أي نص عشوائي انت تختاره
+   ```
+
+6. في إعدادات الـ webhook عند Meta، حط:
+   - **Callback URL**: `https://<دومين الـ API>/api/webhooks/whatsapp`
+   - **Verify token**: نفس قيمة `WHATSAPP_WEBHOOK_VERIFY_TOKEN`
+   - اشترك في حقل `messages`
+
+   الـ API بيتأكد من توقيع كل طلب (`X-Hub-Signature-256`)، وبيحدّث حالة كل رسالة (sent / delivered / read / failed).
+
+## تخزين ملفات النتايج
+
+- الملفات بتتشفر بـ AES-256-GCM جوه الـ API **قبل** ما تترفع، فحتى اللي يوصل للتخزين نفسه ميقدرش يقراها.
+- كل ملف بيتسجل معاه hash، وأي تعديل في الملف المتخزن بيتكشف وقت القراية.
+- الـ bucket لازم يكون private. في التطوير، `docker compose` بيعمله private أوتوماتيك.
+- `FILE_ENCRYPTION_KEY` لازم يكون 32 بايت بصيغة base64، ولو ضاع **الملفات مش هتتقري تاني**. احتفظ بنسخة منه في مكان آمن.
+
+  ```bash
+  openssl rand -base64 32
+  ```
+
+## الدفع
+
+المرحلة الأولى: الدفع عند الزيارة بس (`PAYMENT_DRIVER=pay_on_visit`). أي طريقة دفع أونلاين (Paymob، فوري، إنستاباي)
+تتضاف بعدين كـ driver بنفس الـ interface (`PaymentProvider`).
+
+## النشر
+
+هيتكتب بالتفصيل في الخطوة 15.

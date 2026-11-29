@@ -29,7 +29,7 @@ export async function createTestApp(
     imports: [AppModule.register(env)],
     controllers: options.controllers ?? [],
   }).compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({ logger: false, rawBody: true });
   configureApp(app, env);
   await app.init();
 
