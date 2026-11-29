@@ -2,7 +2,7 @@ import type { SVGProps } from 'react';
 
 /**
  * Placeholder مؤقت للوجو (قطرة دم زرقا، جواها عصا راعي بيضا ونقطة دم حمرا).
- * هيتبدل بملف الـ SVG الرسمي لما يتسلم.
+ * هيتبدل بملف الـ SVG الرسمي لما يتسلم: استبدل محتوى الـ <svg> بس.
  */
 export function LogoMark(props: SVGProps<SVGSVGElement>) {
   return (
@@ -17,5 +17,18 @@ export function LogoMark(props: SVGProps<SVGSVGElement>) {
       />
       <circle cx="27" cy="33" r="3" fill="#E0313B" />
     </svg>
+  );
+}
+
+/** اللوجو مع الاسم والشعار */
+export function Logo({ className, compact = false }: { className?: string; compact?: boolean }) {
+  return (
+    <span className={`inline-flex items-center gap-2.5 ${className ?? ''}`}>
+      <LogoMark className="h-10 w-8 shrink-0" aria-hidden="true" />
+      <span className="leading-tight">
+        <span className="block text-base font-bold text-navy">معمل الراعي الصالح</span>
+        {compact ? null : <span className="block text-xs text-muted">دقة تستحق الثقة</span>}
+      </span>
+    </span>
   );
 }
