@@ -81,7 +81,7 @@ export function addDays(date: string, days: number): string {
 
 /** "الأحد 30 نوفمبر، 9:00 ص" للرسايل والواجهة */
 export function formatArabicDateTime(at: Date, timeZone = LAB_TIMEZONE): string {
-  return new Intl.DateTimeFormat('ar-EG', {
+  return new Intl.DateTimeFormat('ar-EG-u-nu-latn', {
     timeZone,
     weekday: 'long',
     day: 'numeric',
