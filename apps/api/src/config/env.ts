@@ -1,9 +1,7 @@
 import { z } from 'zod';
 
-const bool = z
-  .enum(['true', 'false'])
-  .default('false')
-  .transform((v) => v === 'true');
+const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
+const secret = z.string().min(32, { message: 'must be at least 32 characters' });
 
 /**
  * كل متغيرات البيئة بتتأكد هنا مرة واحدة وقت التشغيل.
@@ -22,12 +20,47 @@ export const envSchema = z
           .map((s) => s.trim())
           .filter(Boolean),
       ),
+    PUBLIC_WEB_URL: z.url().default('http://localhost:3000'),
+    /** عدد الـ proxies اللي قدام الـ API (مثلاً Caddy = 1) عشان نقرا IP المستخدم الحقيقي */
+    TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+
+    DATABASE_URL: z.string().min(1),
+    REDIS_URL: z.string().min(1).default('redis://localhost:6379'),
+
+    JWT_ACCESS_SECRET: secret,
+    JWT_REFRESH_SECRET: secret,
+    JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    /** مدة جلسة المريض (افتراضي 30 يوم) */
+    JWT_REFRESH_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30 * 24 * 3600),
+    /** مدة جلسة الموظف (افتراضي 12 ساعة) */
+    STAFF_REFRESH_TTL_SECONDS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(12 * 3600),
+    COOKIE_DOMAIN: z.string().optional(),
+    /** افتراضياً true في production */
+    COOKIE_SECURE: bool.optional(),
+
+    OTP_SECRET: secret,
     OTP_MODE: z.enum(['fixed', 'random']).default('fixed'),
     OTP_FIXED_CODE: z
       .string()
       .regex(/^\d{6}$/)
       .default('123456'),
-    S3_FORCE_PATH_STYLE: bool,
+    OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
+    OTP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+    /** أقصى عدد أكواد لنفس الرقم في ربع ساعة */
+    OTP_SEND_LIMIT: z.coerce.number().int().positive().default(3),
+
+    WHATSAPP_DRIVER: z.enum(['log', 'meta']).default('log'),
+    SMS_DRIVER: z.enum(['log']).default('log'),
+    /** طريقة إرسال كود الدخول التاني للموظفين */
+    STAFF_OTP_DRIVER: z.enum(['log', 'whatsapp']).default('log'),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.OTP_MODE === 'fixed') {
@@ -37,7 +70,18 @@ export const envSchema = z
         message: 'OTP_MODE=fixed is not allowed in production',
       });
     }
-  });
+    if (env.NODE_ENV === 'production' && env.STAFF_OTP_DRIVER === 'log') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STAFF_OTP_DRIVER'],
+        message: 'STAFF_OTP_DRIVER=log is not allowed in production',
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
+  }));
 
 export type Env = z.output<typeof envSchema>;
 

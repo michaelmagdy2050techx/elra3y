@@ -3,6 +3,8 @@
  * المعدلات الطبيعية مرجعية عامة للبالغين، والكيميائي لازم يراجعها قبل التشغيل الفعلي.
  */
 
+import { DEFAULT_TEMPLATES } from '../src/messaging/default-templates.js';
+
 type Sex = 'MALE' | 'FEMALE';
 
 export interface SeedRange {
@@ -423,33 +425,7 @@ export const packages = [
   },
 ];
 
-export const messageTemplates = [
-  {
-    key: 'otp',
-    body: 'كود التحقق بتاعك في معمل الراعي الصالح: {{code}}. صالح لمدة {{minutes}} دقايق. متشاركوش مع حد.',
-    providerTemplateName: 'alraei_otp',
-  },
-  {
-    key: 'booking_confirmation',
-    body: 'أهلاً {{name}}، حجزك اتأكد. كود الحجز: {{code}}. الميعاد: {{date}} في {{place}}. الإجمالي: {{total}}.',
-    providerTemplateName: 'alraei_booking_confirmation',
-  },
-  {
-    key: 'booking_reminder',
-    body: 'أهلاً {{name}}، فاكرين معاك ميعاد التحليل بكرة {{date}}. التحضير: {{preparation}}',
-    providerTemplateName: 'alraei_booking_reminder',
-  },
-  {
-    key: 'result_ready',
-    body: 'أهلاً {{name}}، نتيجة تحليلك جاهزة. افتحها من اللينك ده (هيطلب منك كود تحقق): {{link}}',
-    providerTemplateName: 'alraei_result_ready',
-  },
-  {
-    key: 'follow_up',
-    body: 'أهلاً {{name}}، عدّى {{interval}} على آخر {{test}}. تحب تحجز ميعاد المتابعة؟ {{link}}',
-    providerTemplateName: 'alraei_follow_up',
-  },
-];
+export const messageTemplates = DEFAULT_TEMPLATES;
 
 export const settings: Record<string, unknown> = {
   'contact.phones': ['01000000000', '0220000000'],
