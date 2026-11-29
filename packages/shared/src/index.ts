@@ -10,3 +10,4 @@ export * from './booking/schemas.js';
 export * from './time/zoned.js';
 export * from './results/schemas.js';
 export * from './patient/schemas.js';
+export * from './admin/schemas.js';
