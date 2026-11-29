@@ -90,4 +90,21 @@ export class TestClient {
       .set('x-csrf-token', this.csrf)
       .send(body ?? {});
   }
+  patch(url: string, body?: object) {
+    return this.agent
+      .patch(url)
+      .set('x-csrf-token', this.csrf)
+      .send(body ?? {});
+  }
+
+  put(url: string, body?: object) {
+    return this.agent
+      .put(url)
+      .set('x-csrf-token', this.csrf)
+      .send(body ?? {});
+  }
+
+  delete(url: string) {
+    return this.agent.delete(url).set('x-csrf-token', this.csrf);
+  }
 }

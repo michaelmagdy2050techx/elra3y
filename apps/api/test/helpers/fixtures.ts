@@ -1,4 +1,6 @@
+import { egpToPiasters } from '@alraei/shared';
 import { hash } from 'argon2';
+import { categories, packages, tests } from '../../prisma/seed-data.js';
 import type { StaffRole } from '../../src/generated/prisma/client.js';
 import type { TestApp } from './app.js';
 import type { TestClient } from './app.js';
@@ -56,4 +58,55 @@ export async function loginStaff(t: TestApp, email: string): Promise<TestClient>
     })
     .expect(200);
   return c;
+}
+
+/** الكتالوج الحقيقي من الـ seed (20 تحليل و4 باقات) */
+export async function seedCatalog(t: TestApp) {
+  const catIds = new Map<string, string>();
+  for (const c of categories) {
+    catIds.set(c.slug, (await t.prisma.testCategory.create({ data: c })).id);
+  }
+  const testIds = new Map<string, string>();
+  for (const x of tests) {
+    const row = await t.prisma.labTest.create({
+      data: {
+        code: x.code,
+        slug: x.slug,
+        nameAr: x.nameAr,
+        nameEn: x.nameEn,
+        description: x.description,
+        preparation: x.preparation,
+        fastingHours: x.fastingHours,
+        turnaroundHours: x.turnaroundHours,
+        price: egpToPiasters(x.priceEgp),
+        resultType: x.resultType,
+        defaultUnit: x.unit ?? null,
+        retestIntervalDays: x.retestIntervalDays ?? null,
+        categoryId: catIds.get(x.category) ?? null,
+        referenceRanges: {
+          create: x.ranges.map((r) => ({
+            unit: r.unit,
+            sex: r.sex ?? null,
+            low: r.low ?? null,
+            high: r.high ?? null,
+          })),
+        },
+      },
+    });
+    testIds.set(x.code, row.id);
+  }
+  for (const p of packages) {
+    await t.prisma.package.create({
+      data: {
+        slug: p.slug,
+        name: p.name,
+        tagline: p.tagline,
+        description: p.description,
+        price: egpToPiasters(p.priceEgp),
+        order: p.order,
+        items: { create: p.tests.map((code) => ({ testId: testIds.get(code)! })) },
+      },
+    });
+  }
+  return { testIds };
 }

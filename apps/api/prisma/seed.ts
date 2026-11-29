@@ -528,6 +528,15 @@ async function main(): Promise<void> {
   await prisma.codeSequence.create({ data: { scope: 'patient', year: 0, value: patientSeq } });
 
   // ---------------------------------------------------------------- التقييمات
+  // التقييم بيظهر على الموقع بشرطين: الأدمن وافق عليه، والمريض موافق على النشر
+  await prisma.consent.createMany({
+    data: [ahmed, sara, mohamed, youssef].map((p) => ({
+      accountId: p.account.id,
+      type: 'TESTIMONIAL_PUBLISH' as const,
+      granted: true,
+      policyVersion: '2026-11-v1',
+    })),
+  });
   await prisma.testimonial.createMany({
     data: [
       {
@@ -536,6 +545,8 @@ async function main(): Promise<void> {
         rating: 5,
         body: 'النتيجة وصلتني على الواتساب في نفس اليوم، والتعامل محترم جداً.',
         status: 'APPROVED',
+        reviewedById: staff.get('ADMIN')!,
+        reviewedAt: now,
       },
       {
         accountId: sara.account.id,
@@ -543,6 +554,8 @@ async function main(): Promise<void> {
         rating: 5,
         body: 'الفني جه البيت في الميعاد بالظبط، والسحب مكانش بيوجع خالص.',
         status: 'APPROVED',
+        reviewedById: staff.get('ADMIN')!,
+        reviewedAt: now,
       },
       {
         accountId: mohamed.account.id,
@@ -550,6 +563,8 @@ async function main(): Promise<void> {
         rating: 4,
         body: 'الرسم البياني في ملفي الصحي فرق معايا جداً في المتابعة.',
         status: 'APPROVED',
+        reviewedById: staff.get('ADMIN')!,
+        reviewedAt: now,
       },
       {
         accountId: youssef.account.id,
