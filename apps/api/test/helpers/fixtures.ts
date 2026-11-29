@@ -147,3 +147,58 @@ export async function createBookableBranch(t: TestApp, capacityPerHour = 3) {
   });
   return { branch, zone };
 }
+
+/** حجز جاهز لإدخال النتيجة (العينة اتسحبت) */
+export async function createSampledBooking(
+  t: TestApp,
+  opts: {
+    branchId: string;
+    testIds: string[];
+    phone?: string;
+    sex?: 'MALE' | 'FEMALE';
+    birthDate?: string;
+    status?: 'NEW' | 'CONFIRMED' | 'SAMPLE_COLLECTED' | 'IN_LAB';
+  },
+) {
+  const phone = opts.phone ?? `+2010${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
+  const account =
+    (await t.prisma.patientAccount.findUnique({ where: { phone }, include: { profiles: true } })) ??
+    (await t.prisma.patientAccount.create({
+      data: {
+        phone,
+        patientCode: `P-${phone.slice(-6)}`,
+        referralCode: phone.slice(-8),
+        profiles: {
+          create: {
+            fullName: 'منى أحمد',
+            relation: 'SELF',
+            sex: opts.sex ?? 'FEMALE',
+            birthDate: new Date(opts.birthDate ?? '1985-05-05'),
+          },
+        },
+      },
+      include: { profiles: true },
+    }));
+  const tests = await t.prisma.labTest.findMany({ where: { id: { in: opts.testIds } } });
+  const booking = await t.prisma.booking.create({
+    data: {
+      code: `RS-26-${String(Math.floor(Math.random() * 999_999)).padStart(6, '0')}`,
+      accountId: account.id,
+      profileId: account.profiles[0]!.id,
+      branchId: opts.branchId,
+      locationType: 'BRANCH',
+      scheduledAt: new Date(Date.now() - 3_600_000),
+      status: opts.status ?? 'SAMPLE_COLLECTED',
+      subtotal: tests.reduce((s, x) => s + x.price, 0),
+      total: tests.reduce((s, x) => s + x.price, 0),
+      items: {
+        create: tests.map((x) => ({
+          testId: x.id,
+          nameSnapshot: x.nameAr,
+          priceSnapshot: x.price,
+        })),
+      },
+    },
+  });
+  return { account, profile: account.profiles[0]!, booking, phone };
+}

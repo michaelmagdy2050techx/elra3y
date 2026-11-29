@@ -13,6 +13,7 @@ import { MessagingModule } from './messaging/messaging.module.js';
 import { PaymentsModule } from './payments/payments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RedisModule } from './redis/redis.module.js';
+import { ResultsModule } from './results/results.module.js';
 import { StorageModule } from './storage/encrypted-file.service.js';
 
 @Module({})
@@ -31,6 +32,7 @@ export class AppModule {
         AuthModule,
         CatalogModule,
         BookingsModule,
+        ResultsModule,
       ],
       controllers: [HealthController],
       providers: [

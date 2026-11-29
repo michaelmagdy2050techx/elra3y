@@ -8,3 +8,4 @@ export * from './catalog/schemas.js';
 export * from './settings/settings.js';
 export * from './booking/schemas.js';
 export * from './time/zoned.js';
+export * from './results/schemas.js';

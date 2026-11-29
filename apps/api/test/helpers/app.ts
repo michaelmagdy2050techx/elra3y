@@ -67,7 +67,7 @@ export async function createTestApp(
 /** عميل بيحتفظ بالكوكيز وبيبعت CSRF token أوتوماتيك */
 export class TestClient {
   readonly agent: ReturnType<typeof request.agent>;
-  private csrf = '';
+  csrf = '';
 
   private constructor(app: INestApplication) {
     this.agent = request.agent(app.getHttpServer());
