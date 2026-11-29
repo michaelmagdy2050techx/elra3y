@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   transpilePackages: ['@alraei/ui'],
   poweredByHeader: false,
+  // الـ E2E بيبني نسخة منفصلة عشان ميتلخبطش مع سيرفر التطوير
+  distDir: process.env.NEXT_DIST_DIR ?? '.next',
   // الـ API على نفس الدومين (/api) عشان الكوكيز تبقى same-origin.
   // في الإنتاج Caddy بيوجّه /api للـ API مباشرة، والـ rewrite ده للتطوير.
   async rewrites() {

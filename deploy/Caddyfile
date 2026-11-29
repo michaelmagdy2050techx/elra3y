@@ -1,0 +1,40 @@
+# HTTPS إجباري: Caddy بيطلع شهادات Let's Encrypt أوتوماتيك وبيحوّل أي طلب HTTP لـ HTTPS.
+{
+	email {$ACME_EMAIL}
+}
+
+(security) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	encode zstd gzip
+}
+
+# الموقع العام وبوابة المريض
+{$DOMAIN} {
+	import security
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# لوحة الإدارة
+{$ADMIN_DOMAIN} {
+	import security
+	handle /api/* {
+		reverse_proxy api:4000
+	}
+	handle {
+		root * /srv/admin
+		try_files {path} /index.html
+		file_server
+	}
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
+}

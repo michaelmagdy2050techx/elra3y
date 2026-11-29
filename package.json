@@ -16,7 +16,8 @@
     "db:migrate": "pnpm --filter @alraei/api db:migrate",
     "db:seed": "pnpm --filter @alraei/api db:seed",
     "db:reset": "pnpm --filter @alraei/api db:reset",
-    "db:deploy": "pnpm --filter @alraei/api db:deploy"
+    "db:deploy": "pnpm --filter @alraei/api db:deploy",
+    "test:e2e": "pnpm --filter @alraei/e2e test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { Readex_Pro } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 import { SiteFooter } from '@/components/site/site-footer';
 import { SiteHeader } from '@/components/site/site-header';
@@ -11,11 +11,25 @@ import { publicGet } from '@/lib/server-api';
 import type { PublicBranch, PublicSettings } from '@/lib/types';
 import './globals.css';
 
-const readex = Readex_Pro({
-  subsets: ['arabic', 'latin'],
-  weight: ['400', '500', '700'],
+// خط Readex Pro (رخصة OFL) متحمّل مع المشروع، فالبناء مش محتاج يوصل لـ Google Fonts.
+// العربي واللاتيني ملفات منفصلة، والمتصفح بياخد كل حرف من الملف اللي فيه.
+const readexArabic = localFont({
+  src: [
+    { path: '../fonts/readex-pro-arabic-400-normal.woff2', weight: '400' },
+    { path: '../fonts/readex-pro-arabic-500-normal.woff2', weight: '500' },
+    { path: '../fonts/readex-pro-arabic-700-normal.woff2', weight: '700' },
+  ],
   display: 'swap',
-  variable: '--font-readex',
+  variable: '--font-readex-ar',
+});
+const readexLatin = localFont({
+  src: [
+    { path: '../fonts/readex-pro-latin-400-normal.woff2', weight: '400' },
+    { path: '../fonts/readex-pro-latin-500-normal.woff2', weight: '500' },
+    { path: '../fonts/readex-pro-latin-700-normal.woff2', weight: '700' },
+  ],
+  display: 'swap',
+  variable: '--font-readex-latin',
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -40,7 +54,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   ]);
   const whatsapp = settings['contact.whatsapp'] ?? process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '';
   return (
-    <html lang={locale} dir="rtl" className={readex.variable}>
+    <html lang={locale} dir="rtl" className={`${readexArabic.variable} ${readexLatin.variable}`}>
       <body className="min-h-dvh bg-white font-sans text-navy antialiased">
         <NextIntlClientProvider>
           <SiteHeader />

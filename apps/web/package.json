@@ -14,6 +14,7 @@
   "dependencies": {
     "@alraei/shared": "workspace:*",
     "@alraei/ui": "workspace:*",
+    "@fontsource/readex-pro": "5.3.0",
     "next": "^16.4.6",
     "next-intl": "^4.16.2",
     "react": "^19.3.1",
