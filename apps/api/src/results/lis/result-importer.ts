@@ -27,7 +27,7 @@ export class CsvResultImporter implements ResultImporter {
   parse(input: Buffer): ImportedResult[] {
     const lines = input
       .toString('utf8')
-      .replace(/^﻿/, '')
+      .replace(/^\uFEFF/, '')
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
